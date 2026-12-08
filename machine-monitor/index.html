@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Monitor — Industrial Monitoring</title>
+<style>
+:root{--ink:#1e1b4b;--mut:#6b66a8;--line:#ece9fb;--p:#7c5cf0;--b:#3b82f6;--ok:#10b981;--okb:#d9f7ec;--wa:#f59e0b;--wab:#fdf0d5;--cr:#ec4899;--crb:#fde0ee;--bg:#fff;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--ink:#eceaff;--mut:#a8a3dd;--line:#2d2a55;--bg:#14122e;--card:#1c1a40;--okb:#0f3a31;--wab:#43330e;--crb:#4a1a38}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+aside{width:270px;padding:30px 22px;border-right:1px solid var(--line);flex-shrink:0}
+.logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:10px;margin-bottom:34px}
+.logo i{width:14px;height:14px;border-radius:5px;background:linear-gradient(135deg,var(--p),var(--b))}
+nav button{display:block;width:100%;text-align:left;background:none;color:var(--mut);padding:13px 18px;border-radius:12px;margin-bottom:6px}
+nav button.on{background:linear-gradient(90deg,var(--p),var(--b));color:#fff;box-shadow:0 8px 18px rgba(99,102,241,.3)}
+main{flex:1;min-width:0;background:linear-gradient(180deg,rgba(124,92,240,.06),transparent 300px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 40px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px}
+.tools{display:flex;gap:12px;align-items:center}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+.demo{background:linear-gradient(90deg,var(--p),var(--b));color:#fff}
+.demo.live{background:var(--crb);color:var(--cr)}
+.ghost{background:var(--card);color:var(--p);border:1.5px solid var(--p)}
+.bell{background:none;position:relative;font-size:20px;padding:6px 10px}
+.bell b{position:absolute;top:-2px;right:-2px;background:var(--cr);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.wrap{padding:28px 40px 50px}
+.off{background:var(--crb);color:var(--cr);padding:12px 40px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.card{background:var(--card);border-radius:20px;box-shadow:0 4px 22px rgba(99,102,241,.1);padding:24px 28px}
+.stat small{color:var(--mut);font-weight:600}
+.stat b{display:block;font-size:34px;margin:12px 0 8px}
+.stat span{color:var(--mut);font-size:14px;opacity:.8}
+h2{font-size:15px;color:var(--mut);letter-spacing:.04em;text-transform:uppercase;margin:32px 0 14px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--mut);font-size:13px;padding:12px 10px}
+td{padding:16px 10px;border-top:1px solid var(--line)}
+.mono{font-family:Consolas,monospace}
+.pill{padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap}
+.ok{background:var(--okb);color:var(--ok)}.wa{background:var(--wab);color:var(--wa)}.cr{background:var(--crb);color:var(--cr)}
+.empty{color:var(--mut);text-align:center;padding:26px}
+.alert{display:flex;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.alert:first-child{border-top:0}.alert time{margin-left:auto;color:var(--mut);font-size:13px}
+.alert.done{opacity:.5}
+.alert button{padding:6px 12px;font-size:13px}
+.cal{padding:3px 9px;border-radius:8px;background:var(--line);color:var(--mut);font-size:12px;font-weight:700;margin-left:6px}
+.sec{display:none}.sec.on{display:block}
+dialog{border:0;border-radius:20px;padding:28px;width:min(520px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(30,27,75,.35)}
+dialog::backdrop{background:rgba(30,27,75,.45)}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+select,input{width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.res{margin-top:16px;padding:14px;border-radius:12px;background:var(--line);font-size:14px;line-height:1.6}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.note{color:var(--mut);font-size:13px;margin:0 0 4px}
+@media(max-width:900px){aside{display:none}.stats{grid-template-columns:1fr 1fr}.wrap,header{padding-left:18px;padding-right:18px}.card{overflow-x:auto}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo"><i></i>Machine Monitor</div>
+  <nav id="nav">
+    <button data-t="dash" class="on">Dashboard</button><button data-t="mach">Machines</button>
+    <button data-t="alr">Live alerts</button><button data-t="rep">Reports</button>
+  </nav>
+</aside>
+<main>
+  <div class="off" id="off" hidden>Java server is not running. Open a terminal in this folder and run: java Main.java</div>
+  <header>
+    <h1 id="title">Dashboard</h1>
+    <div class="tools">
+      <button class="bell" id="bell" aria-label="Open alerts">🔔<b id="bn" hidden>0</b></button>
+      <button class="ghost" id="calBtn">Calibrate</button>
+      <button class="demo" id="demoBtn">Start demo</button>
+    </div>
+  </header>
+  <div class="wrap">
+    <section class="sec on" id="dash">
+      <div class="stats">
+        <div class="card stat"><small>Machines online</small><b id="s1">—</b><span>across 3 lines</span></div>
+        <div class="card stat"><small>Avg health score</small><b id="s2">—</b><span>fleet-wide</span></div>
+        <div class="card stat"><small>Machines at risk</small><b id="s3">—</b><span>health below 65</span></div>
+        <div class="card stat"><small>Open alerts</small><b id="s4">—</b><span>needs review</span></div>
+      </div>
+      <h2>Fleet status</h2>
+      <div class="card"><table><thead><tr><th>Machine</th><th>Line</th><th>Health</th><th>Trend</th><th>Status</th><th>Vibration</th><th>Temp</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <h2>Recent alerts</h2>
+      <div class="card" id="recent"></div>
+    </section>
+
+    <section class="sec" id="mach">
+      <h2 style="margin-top:0">Sensor calibration values</h2>
+      <div class="card"><table><thead><tr><th>Machine</th><th>Vib raw → corrected</th><th>Vib gain / offset</th><th>Temp raw → corrected</th><th>Temp gain / offset</th></tr></thead><tbody id="mrows"></tbody></table></div>
+    </section>
+
+    <section class="sec" id="alr">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">All alerts</h2><button class="ghost" id="ackAll">Acknowledge all</button></div>
+      <div class="card" style="margin-top:14px" id="alist"></div>
+    </section>
+
+    <section class="sec" id="rep">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Calibration log</h2><a href="/api/report.csv"><button class="demo" type="button">Download fleet report (CSV)</button></a></div>
+      <div class="card" style="margin-top:14px"><table><thead><tr><th>Time</th><th>Machine</th><th>Sensor</th><th>Method</th><th>Gain</th><th>Offset</th></tr></thead><tbody id="clog"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h3 style="margin:0 0 4px">Calibrate sensor</h3>
+  <p class="note">Corrected value = raw reading × gain + offset</p>
+  <div class="row">
+    <div><label for="cm">Machine</label><select id="cm"></select></div>
+    <div><label for="cs">Sensor</label><select id="cs"><option value="vib">Vibration (mm/s)</option><option value="temp">Temperature (°C)</option></select></div>
+  </div>
+  <label for="cmethod">Method</label>
+  <select id="cmethod"><option value="one">One-point (offset only)</option><option value="two">Two-point (gain + offset)</option></select>
+  <div id="oneBox" class="row">
+    <div><label for="raw1">Sensor reading</label><input id="raw1" type="number" step="any"></div>
+    <div><label for="ref1">Reference value</label><input id="ref1" type="number" step="any"></div>
+  </div>
+  <div id="twoBox" hidden>
+    <p class="note" style="margin-top:14px">Low point</p>
+    <div class="row"><div><label for="rawL">Sensor reading</label><input id="rawL" type="number" step="any"></div><div><label for="refL">Reference value</label><input id="refL" type="number" step="any"></div></div>
+    <p class="note" style="margin-top:14px">High point</p>
+    <div class="row"><div><label for="rawH">Sensor reading</label><input id="rawH" type="number" step="any"></div><div><label for="refH">Reference value</label><input id="refH" type="number" step="any"></div></div>
+  </div>
+  <div class="res" id="res">Enter the values to preview gain and offset.</div>
+  <div class="actions"><button class="ghost" id="reset">Reset sensor</button><button class="ghost" id="close">Cancel</button><button class="demo" id="apply">Apply calibration</button></div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+let S=null;
+const api=(p,q)=>fetch(p+(q?'?'+new URLSearchParams(q):''),{method:'POST'}).then(r=>r.json());
+const tag=h=>h<40?['at risk','cr']:h<75?['watch','wa']:['healthy','ok'];
+const isCal=c=>c.g!==1||c.o!==0;
+function spark(h){
+  if(!h||h.length<2)return '<span style="color:var(--mut)">—</span>';
+  const pts=h.map((v,i)=>(i*(84/(h.length-1))).toFixed(1)+','+(26-v*.26).toFixed(1)).join(' ');
+  return '<svg width="90" height="28" viewBox="-3 -1 90 30"><polyline fill="none" stroke="var(--p)" stroke-width="2" stroke-linejoin="round" points="'+pts+'"/></svg>';
+}
+async function poll(){
+  try{S=await (await fetch('/api/state')).json();$('off').hidden=true;render()}
+  catch(e){$('off').hidden=false}
+}
+function render(){
+  const d=S.demo,b=$('demoBtn');
+  b.textContent=d?'Stop demo':'Start demo';b.classList.toggle('live',d);
+  const open=S.alerts.filter(a=>!a.ack);
+  $('bn').hidden=!open.length;$('bn').textContent=open.length;
+  if(!d){
+    ['s1','s2','s3','s4'].forEach(i=>{$(i).textContent='—';$(i).style.color=''});
+    $('rows').innerHTML='<tr><td colspan="7" class="empty">No readings. Click “Start demo” to load sample values.</td></tr>';
+    $('mrows').innerHTML='<tr><td colspan="5" class="empty">Start the demo to see sensor values.</td></tr>';
+    $('recent').innerHTML=$('alist').innerHTML='<div class="empty">No alerts yet.</div>';
+  }else{
+    const ms=S.machines,risk=ms.filter(m=>m.health<65).length,on=ms.filter(m=>m.status!=='Critical').length;
+    $('s1').textContent=on+'/5';
+    $('s2').textContent=Math.round(ms.reduce((a,m)=>a+m.health,0)/ms.length);
+    $('s3').textContent=risk;$('s3').style.color=risk?'var(--wa)':'var(--ok)';
+    $('s4').textContent=open.length;$('s4').style.color=open.length?'var(--cr)':'var(--ok)';
+    $('rows').innerHTML=ms.map(m=>{
+      const t=tag(m.health),sc=m.status==='Critical'?'cr':m.status==='Warning'?'wa':'ok';
+      const c=(isCal(m.calV)||isCal(m.calT))?'<span class="cal">calibrated</span>':'';
+      return `<tr><td>${m.name}${c}</td><td>${m.line}</td><td><span class="pill ${t[1]}">${m.health} · ${t[0]}</span></td><td>${spark(m.hist)}</td><td><span class="pill ${sc}">${m.status}</span></td><td class="mono">${m.vib.toFixed(1)} mm/s</td><td class="mono">${Math.round(m.temp)}°C</td></tr>`}).join('');
+    $('mrows').innerHTML=ms.map(m=>`<tr><td>${m.name}</td><td class="mono">${m.rawVib.toFixed(2)} → ${m.vib.toFixed(2)}</td><td class="mono">${m.calV.g.toFixed(3)} / ${m.calV.o.toFixed(3)}</td><td class="mono">${m.rawTemp.toFixed(1)} → ${m.temp.toFixed(1)}</td><td class="mono">${m.calT.g.toFixed(3)} / ${m.calT.o.toFixed(3)}</td></tr>`).join('');
+    const row=(a,btn)=>`<div class="alert ${a.ack?'done':''}"><span class="pill ${a.level==='Critical'?'cr':'wa'}">${a.level}</span><span>${a.machine} — ${a.msg}</span><time>${a.time}</time>${btn&&!a.ack?`<button class="ghost" onclick="ack(${a.id})">Acknowledge</button>`:''}</div>`;
+    $('recent').innerHTML=S.alerts.length?S.alerts.slice(0,4).map(a=>row(a,false)).join(''):'<div class="empty">No alerts. All machines are within limits.</div>';
+    $('alist').innerHTML=S.alerts.length?S.alerts.map(a=>row(a,true)).join(''):'<div class="empty">No alerts. All machines are within limits.</div>';
+  }
+  $('clog').innerHTML=S.calLog.length?S.calLog.map(c=>`<tr><td class="mono">${c.time}</td><td>${c.machine}</td><td>${c.sensor}</td><td>${c.method==='one'?'One-point':'Two-point'}</td><td class="mono">${c.g.toFixed(4)}</td><td class="mono">${c.o.toFixed(4)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No calibrations yet.</td></tr>';
+}
+const ack=id=>api('/api/ack',{id}).then(poll);
+$('ackAll').onclick=()=>ack('all');
+$('demoBtn').onclick=()=>api('/api/demo',{on:!S.demo}).then(poll);
+function tab(t){
+  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===t));
+  document.querySelectorAll('#nav button').forEach(n=>n.classList.toggle('on',n.dataset.t===t));
+  $('title').textContent={dash:'Dashboard',mach:'Machines',alr:'Live alerts',rep:'Reports'}[t];
+}
+document.querySelectorAll('#nav button').forEach(n=>n.onclick=()=>tab(n.dataset.t));
+$('bell').onclick=()=>tab('alr');
+
+// ---- calibration ----
+const dlg=$('dlg');
+function solve(){
+  const f=id=>parseFloat($(id).value);
+  if($('cmethod').value==='one'){const r=f('raw1'),q=f('ref1');return isNaN(r)||isNaN(q)?null:{g:1,o:q-r}}
+  const rl=f('rawL'),ql=f('refL'),rh=f('rawH'),qh=f('refH');
+  if([rl,ql,rh,qh].some(isNaN)||rh===rl)return null;
+  const g=(qh-ql)/(rh-rl);return{g,o:ql-rl*g};
+}
+function preview(){const c=solve();$('res').innerHTML=c?`Gain: <b>${c.g.toFixed(4)}</b> &nbsp; Offset: <b>${c.o.toFixed(3)}</b>`:'Enter the values to preview gain and offset.'}
+function prefill(){if(!S||!S.demo)return;const m=S.machines[+$('cm').value];$('raw1').value=($('cs').value==='vib'?m.rawVib:m.rawTemp).toFixed(2);preview()}
+$('calBtn').onclick=async()=>{
+  if(!S.demo){await api('/api/demo',{on:true});await poll()}
+  $('cm').innerHTML=S.machines.map((m,i)=>`<option value="${i}">${m.name}</option>`).join('');
+  prefill();dlg.showModal();
+};
+$('cm').onchange=$('cs').onchange=prefill;
+$('cmethod').onchange=()=>{const two=$('cmethod').value==='two';$('oneBox').hidden=two;$('twoBox').hidden=!two;preview()};
+['raw1','ref1','rawL','refL','rawH','refH'].forEach(i=>$(i).oninput=preview);
+$('close').onclick=()=>dlg.close();
+$('apply').onclick=async()=>{
+  const q={machine:$('cm').value,sensor:$('cs').value,method:$('cmethod').value};
+  ['raw1','ref1','rawL','refL','rawH','refH'].forEach(i=>q[i]=$(i).value);
+  const r=await api('/api/calibrate',q);
+  if(r.error){$('res').textContent=r.error;return}
+  dlg.close();poll();
+};
+$('reset').onclick=async()=>{await api('/api/reset',{machine:$('cm').value,sensor:$('cs').value});dlg.close();poll()};
+
+poll();setInterval(poll,2000);
+</script>
+</body>
+</html>
